@@ -1,6 +1,7 @@
 package com.yupi.zoj.model.vo;
 
 import cn.hutool.json.JSONUtil;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.yupi.zoj.model.dto.question.QuestionJudgeCase;
 import com.yupi.zoj.model.dto.question.QuestionJudgeConfig;
 import com.yupi.zoj.model.entity.Question;
@@ -40,11 +41,13 @@ public class QuestionVO implements Serializable {
     /**
      * 题目答案
      */
+    @JsonIgnore
     private String answer;
 
     /**
      * 判题用例
      */
+    @JsonIgnore
     private List<QuestionJudgeCase> judgeCase;
 
     /**

@@ -8,9 +8,7 @@ import com.yupi.zoj.common.ErrorCode;
 import com.yupi.zoj.common.ResultUtils;
 import com.yupi.zoj.exception.BusinessException;
 import com.yupi.zoj.exception.ThrowUtils;
-import com.yupi.zoj.model.dto.question.QuestionAddRequest;
-import com.yupi.zoj.model.dto.question.QuestionQueryRequest;
-import com.yupi.zoj.model.dto.question.QuestionUpdateRequest;
+import com.yupi.zoj.model.dto.question.*;
 import com.yupi.zoj.model.entity.Question;
 import com.yupi.zoj.model.entity.User;
 import com.yupi.zoj.model.vo.QuestionVO;
@@ -225,4 +223,68 @@ public class QuestionController {
     }
 
     // endregion
+
+    /**
+     * 编辑题目(用户)
+     *
+     * @param questionEditRequest
+     * @param request
+     * @return
+     */
+    @PostMapping("/edit")
+    public BaseResponse<Boolean> editQuestion(@RequestBody QuestionEditRequest questionEditRequest,
+                                              HttpServletRequest request) {
+        if (questionEditRequest == null || questionEditRequest.getId() <= 0) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+        }
+
+        Question question = new Question();
+        BeanUtils.copyProperties(questionEditRequest, question);
+
+        // 处理标签列表
+        List<String> tags = questionEditRequest.getTags();
+        if (tags != null) {
+            question.setTags(JSONUtil.toJsonStr(tags));
+        }
+
+        // 处理判题用例
+        List<QuestionJudgeCase> judgeCase = questionEditRequest.getJudgeCase();
+        if (judgeCase != null) {
+            question.setJudgeCase(JSONUtil.toJsonStr(judgeCase));
+        }
+
+        // 处理判题配置
+        QuestionJudgeConfig judgeConfig = questionEditRequest.getJudgeConfig();
+        if (judgeConfig != null) {
+            question.setJudgeConfig(JSONUtil.toJsonStr(judgeConfig));
+        }
+
+        // 参数校验
+        questionService.validQuestion(question, false);
+        User loginUser = userService.getLoginUser(request);
+        long id = questionEditRequest.getId();
+
+        // 判断是否存在
+        Question oldQuestion = questionService.getById(id);
+        ThrowUtils.throwIf(oldQuestion == null, ErrorCode.NOT_FOUND_ERROR);
+
+        // 仅本人可编辑
+        if (!oldQuestion.getUserId().equals(loginUser.getId())) {
+            throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
+        }
+
+        // 仅允许修改部分字段（用户不能修改提交数、通过数、点赞数、收藏数等统计字段）
+        Question updateQuestion = new Question();
+        updateQuestion.setId(id);
+        updateQuestion.setTitle(question.getTitle());
+        updateQuestion.setContent(question.getContent());
+        updateQuestion.setTags(question.getTags());
+        updateQuestion.setAnswer(question.getAnswer());
+        updateQuestion.setJudgeCase(question.getJudgeCase());
+        updateQuestion.setJudgeConfig(question.getJudgeConfig());
+
+        boolean result = questionService.updateById(updateQuestion);
+        return ResultUtils.success(result);
+    }
+
 }

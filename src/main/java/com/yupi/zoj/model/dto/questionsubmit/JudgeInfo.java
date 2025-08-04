@@ -2,9 +2,14 @@ package com.yupi.zoj.model.dto.questionsubmit;
 
 import lombok.Data;
 
-// JudgeInfo.java (可以放在 model.dto.questionsubmit 包下)
+import java.io.Serializable;
+
+/**
+ * 判题信息
+ */
 @Data
-public class JudgeInfo {
+public class JudgeInfo implements Serializable {
+
     /**
      * 判题状态
      */
@@ -24,4 +29,6 @@ public class JudgeInfo {
      * 消耗内存（KB）
      */
     private Long memory;
+
+    private static final long serialVersionUID = 1L;
 }
