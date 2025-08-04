@@ -15,7 +15,6 @@ import com.yupi.zoj.model.entity.QuestionSubmit;
 import com.yupi.zoj.model.entity.User;
 import com.yupi.zoj.model.vo.QuestionSubmitVO;
 import com.yupi.zoj.model.vo.QuestionVO;
-import com.yupi.zoj.model.vo.UserVO;
 import com.yupi.zoj.service.QuestionService;
 import com.yupi.zoj.service.QuestionSubmitService;
 import com.yupi.zoj.service.UserService;
@@ -81,7 +80,7 @@ public class QuestionSubmitServiceImpl extends ServiceImpl<QuestionSubmitMapper,
         // 增加题目的提交数
         questionService.lambdaUpdate()
                 .eq(Question::getId, questionId)
-                .setSql("submitNum", "submitNum + 1")
+                .set(Question::getSubmitNum, question.getSubmitNum() + 1)
                 .update();
 
         return questionSubmit.getId();
