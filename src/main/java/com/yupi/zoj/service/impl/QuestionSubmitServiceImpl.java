@@ -1,6 +1,5 @@
 package com.yupi.zoj.service.impl;
 
-import cn.hutool.core.collection.CollUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -13,6 +12,7 @@ import com.yupi.zoj.model.dto.questionsubmit.QuestionSubmitQueryRequest;
 import com.yupi.zoj.model.entity.Question;
 import com.yupi.zoj.model.entity.QuestionSubmit;
 import com.yupi.zoj.model.entity.User;
+import com.yupi.zoj.model.enums.QuestionSubmitStatusEnum;
 import com.yupi.zoj.model.vo.QuestionSubmitVO;
 import com.yupi.zoj.model.vo.QuestionVO;
 import com.yupi.zoj.service.QuestionService;
@@ -62,6 +62,11 @@ public class QuestionSubmitServiceImpl extends ServiceImpl<QuestionSubmitMapper,
         ThrowUtils.throwIf(StringUtils.isBlank(code), ErrorCode.PARAMS_ERROR, "提交代码不能为空");
         ThrowUtils.throwIf(code.length() > 100000, ErrorCode.PARAMS_ERROR, "代码长度过长");
 
+        // 校验编程语言是否支持
+        if (!questionSubmitAddRequest.isValidLanguage()) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "不支持的编程语言");
+        }
+
         // 判断题目是否存在
         Question question = questionService.getById(questionId);
         ThrowUtils.throwIf(question == null, ErrorCode.NOT_FOUND_ERROR, "题目不存在");
@@ -72,19 +77,21 @@ public class QuestionSubmitServiceImpl extends ServiceImpl<QuestionSubmitMapper,
         questionSubmit.setUserId(loginUser.getId());
         questionSubmit.setLanguage(language);
         questionSubmit.setCode(code);
-        questionSubmit.setStatus(0); // 0-待判题
+        // 使用枚举设置初始状态
+        questionSubmit.setStatus(QuestionSubmitStatusEnum.WAITING.getValue());
 
         boolean saveResult = this.save(questionSubmit);
         ThrowUtils.throwIf(!saveResult, ErrorCode.OPERATION_ERROR, "提交失败");
 
         // 增加题目的提交数
-        questionService.lambdaUpdate()
+        questionService.update()
                 .eq(Question::getId, questionId)
-                .set(Question::getSubmitNum, question.getSubmitNum() + 1)
+                .setSql("submitNum", "submitNum + 1")
                 .update();
 
         return questionSubmit.getId();
     }
+
 
     @Override
     public QueryWrapper<QuestionSubmit> getQueryWrapper(QuestionSubmitQueryRequest questionSubmitQueryRequest) {
@@ -115,13 +122,14 @@ public class QuestionSubmitServiceImpl extends ServiceImpl<QuestionSubmitMapper,
         return queryWrapper;
     }
 
+    // 文件路径: C:\ProgramFiles\AllCodeProjects\zoj-backend\src\main\java\com\yupi\zoj\service\impl\QuestionSubmitServiceImpl.java
     @Override
     public Page<QuestionSubmitVO> getQuestionSubmitVOPage(Page<QuestionSubmit> questionSubmitPage, User loginUser) {
         List<QuestionSubmit> questionSubmitList = questionSubmitPage.getRecords();
         Page<QuestionSubmitVO> questionSubmitVOPage = new Page<>(questionSubmitPage.getCurrent(),
                 questionSubmitPage.getSize(), questionSubmitPage.getTotal());
 
-        if (CollUtil.isEmpty(questionSubmitList)) {
+        if (cn.hutool.core.collection.CollUtil.isEmpty(questionSubmitList)) {
             return questionSubmitVOPage;
         }
 
@@ -162,4 +170,5 @@ public class QuestionSubmitServiceImpl extends ServiceImpl<QuestionSubmitMapper,
         questionSubmitVOPage.setRecords(questionSubmitVOList);
         return questionSubmitVOPage;
     }
+
 }

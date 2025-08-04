@@ -48,6 +48,12 @@ public class QuestionSubmitController {
         if (questionSubmitAddRequest == null || questionSubmitAddRequest.getQuestionId() <= 0) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
+
+        // 校验编程语言
+        if (!questionSubmitAddRequest.isValidLanguage()) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "不支持的编程语言");
+        }
+
         // 登录才能提交题目
         final User loginUser = userService.getLoginUser(request);
         long questionSubmitId = questionSubmitService.doQuestionSubmit(questionSubmitAddRequest, loginUser);
