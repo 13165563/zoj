@@ -83,18 +83,25 @@ public class QuestionServiceImpl extends ServiceImpl<QuestionMapper, Question> i
                     throw new BusinessException(ErrorCode.PARAMS_ERROR, "判题用例不能为空");
                 }
                 for (QuestionJudgeCase each : judgeCaseList) {
-                    if (StringUtils.isAnyBlank(each.getInput(), each.getOutput())) {
-                        throw new BusinessException(ErrorCode.PARAMS_ERROR, "判题用例的输入和输出不能为空");
+                    // 允许input为空，但output不能为空
+                    if (StringUtils.isBlank(each.getOutput())) {
+                        throw new BusinessException(ErrorCode.PARAMS_ERROR, "判题用例的输出不能为空");
                     }
 
-                    if (each.getInput().length() > 2048 || each.getOutput().length() > 2048) {
-                        throw new BusinessException(ErrorCode.PARAMS_ERROR, "判题用例的输入或输出过长");
+                    // input可以为空，但如果有内容则需要校验长度
+                    if (StringUtils.isNotBlank(each.getInput()) && each.getInput().length() > 2048) {
+                        throw new BusinessException(ErrorCode.PARAMS_ERROR, "判题用例的输入过长");
+                    }
+
+                    if (each.getOutput().length() > 2048) {
+                        throw new BusinessException(ErrorCode.PARAMS_ERROR, "判题用例的输出过长");
                     }
                 }
             } catch (Exception e) {
                 throw new BusinessException(ErrorCode.PARAMS_ERROR, "判题用例格式错误");
             }
         }
+
 
         // 判题配置校验
         if (StringUtils.isNotBlank(judgeConfig)) {
@@ -117,7 +124,9 @@ public class QuestionServiceImpl extends ServiceImpl<QuestionMapper, Question> i
         }
     }
 
-
+    /**
+     * 获取题目封装类
+     */
     @Override
     public QuestionVO getQuestionVO(Question question, HttpServletRequest request) {
         QuestionVO questionVO = QuestionVO.objToVo(question);
@@ -132,6 +141,9 @@ public class QuestionServiceImpl extends ServiceImpl<QuestionMapper, Question> i
         return questionVO;
     }
 
+    /**
+     * 获取题目分页封装类
+     */
     @Override
     public Page<QuestionVO> getQuestionVOPage(Page<Question> questionPage, HttpServletRequest request) {
         List<Question> questionList = questionPage.getRecords();
@@ -161,6 +173,9 @@ public class QuestionServiceImpl extends ServiceImpl<QuestionMapper, Question> i
         return questionVOPage;
     }
 
+    /**
+     * 获取查询条件
+     */
     @Override
     public QueryWrapper<Question> getQueryWrapper(QuestionQueryRequest questionQueryRequest) {
         QueryWrapper<Question> queryWrapper = new QueryWrapper<>();

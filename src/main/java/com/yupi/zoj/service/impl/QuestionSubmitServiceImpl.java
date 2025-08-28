@@ -1,11 +1,14 @@
 package com.yupi.zoj.service.impl;
 
+import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.yupi.zoj.common.ErrorCode;
 import com.yupi.zoj.exception.BusinessException;
 import com.yupi.zoj.exception.ThrowUtils;
+import com.yupi.zoj.judge.JudgeService;
+import com.yupi.zoj.judge.codesandbox.model.JudgeInfo;
 import com.yupi.zoj.mapper.QuestionSubmitMapper;
 import com.yupi.zoj.model.dto.questionsubmit.QuestionSubmitAddRequest;
 import com.yupi.zoj.model.dto.questionsubmit.QuestionSubmitQueryRequest;
@@ -21,6 +24,8 @@ import com.yupi.zoj.service.UserService;
 import com.yupi.zoj.utils.SqlUtils;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 
@@ -38,13 +43,26 @@ import java.util.stream.Collectors;
 @Service
 public class QuestionSubmitServiceImpl extends ServiceImpl<QuestionSubmitMapper, QuestionSubmit>
         implements QuestionSubmitService {
+    
+    private static final Logger log = LoggerFactory.getLogger(QuestionSubmitServiceImpl.class);
 
     @Resource
     private QuestionService questionService;
 
     @Resource
     private UserService userService;
+    
+    @Resource
+    private JudgeService judgeService;
+    
 
+    /**
+     * 提交题目
+     *
+     * @param questionSubmitAddRequest
+     * @param loginUser
+     * @return
+     */
     @Override
     public long doQuestionSubmit(QuestionSubmitAddRequest questionSubmitAddRequest, User loginUser) {
         // 校验参数
@@ -84,15 +102,30 @@ public class QuestionSubmitServiceImpl extends ServiceImpl<QuestionSubmitMapper,
         ThrowUtils.throwIf(!saveResult, ErrorCode.OPERATION_ERROR, "提交失败");
 
         // 增加题目的提交数
-        questionService.update()
+        questionService.lambdaUpdate()
                 .eq(Question::getId, questionId)
-                .setSql("submitNum", "submitNum + 1")
+                .setSql("submitNum = submitNum + 1")
                 .update();
+                
+        // 异步执行判题服务
+        // 为了打破循环依赖，我们传递QuestionSubmit和Question对象而不是ID
+        new Thread(() -> {
+            try {
+                judgeService.doJudge(questionSubmit, question);
+            } catch (Exception e) {
+                log.error("判题服务执行失败", e);
+            }
+        }).start();
 
         return questionSubmit.getId();
     }
 
-
+    /**
+     * 获取查询包装类
+     *
+     * @param questionSubmitQueryRequest
+     * @return
+     */
     @Override
     public QueryWrapper<QuestionSubmit> getQueryWrapper(QuestionSubmitQueryRequest questionSubmitQueryRequest) {
         QueryWrapper<QuestionSubmit> queryWrapper = new QueryWrapper<>();
@@ -122,7 +155,43 @@ public class QuestionSubmitServiceImpl extends ServiceImpl<QuestionSubmitMapper,
         return queryWrapper;
     }
 
-    // 文件路径: C:\ProgramFiles\AllCodeProjects\zoj-backend\src\main\java\com\yupi\zoj\service\impl\QuestionSubmitServiceImpl.java
+    /**
+     * 获取题目提交封装
+     *
+     * @param questionSubmit
+     * @param loginUser
+     * @return
+     */
+    @Override
+    public QuestionSubmitVO getQuestionSubmitVO(QuestionSubmit questionSubmit, User loginUser) {
+        QuestionSubmitVO questionSubmitVO = new QuestionSubmitVO();
+        BeanUtils.copyProperties(questionSubmit, questionSubmitVO);
+
+        // 仅管理员或本人可见代码
+        if (userService.isAdmin(loginUser) || loginUser.getId().equals(questionSubmit.getUserId())) {
+            questionSubmitVO.setCode(questionSubmit.getCode());
+        }
+
+        // 关联用户信息
+        Long userId = questionSubmit.getUserId();
+        User user = userService.getById(userId);
+        questionSubmitVO.setUserVO(userService.getUserVO(user));
+
+        // 关联题目信息
+        Long questionId = questionSubmit.getQuestionId();
+        Question question = questionService.getById(questionId);
+        questionSubmitVO.setQuestionVO(QuestionVO.objToVo(question));
+
+        return questionSubmitVO;
+    }
+
+    /**
+     * 获取题目提交分页封装
+     *
+     * @param questionSubmitPage
+     * @param loginUser
+     * @return
+     */
     @Override
     public Page<QuestionSubmitVO> getQuestionSubmitVOPage(Page<QuestionSubmit> questionSubmitPage, User loginUser) {
         List<QuestionSubmit> questionSubmitList = questionSubmitPage.getRecords();
@@ -147,6 +216,12 @@ public class QuestionSubmitServiceImpl extends ServiceImpl<QuestionSubmitMapper,
         List<QuestionSubmitVO> questionSubmitVOList = questionSubmitList.stream().map(questionSubmit -> {
             QuestionSubmitVO questionSubmitVO = new QuestionSubmitVO();
             BeanUtils.copyProperties(questionSubmit, questionSubmitVO);
+            
+            // 设置judgeInfo
+            String judgeInfoStr = questionSubmit.getJudgeInfo();
+            if (StringUtils.isNotBlank(judgeInfoStr)) {
+                questionSubmitVO.setJudgeInfo(JSONUtil.toBean(judgeInfoStr, JudgeInfo.class));
+            }
 
             // 关联用户信息
             Long userId = questionSubmit.getUserId();
@@ -170,5 +245,4 @@ public class QuestionSubmitServiceImpl extends ServiceImpl<QuestionSubmitMapper,
         questionSubmitVOPage.setRecords(questionSubmitVOList);
         return questionSubmitVOPage;
     }
-
 }

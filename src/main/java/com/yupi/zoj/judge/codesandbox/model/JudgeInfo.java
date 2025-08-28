@@ -1,6 +1,7 @@
-package com.yupi.zoj.model.dto.questionsubmit;
+package com.yupi.zoj.judge.codesandbox.model;
 
 import com.yupi.zoj.model.enums.JudgeInfoMessageEnum;
+import lombok.Builder;
 import lombok.Data;
 
 import java.io.Serializable;
@@ -8,6 +9,7 @@ import java.io.Serializable;
 /**
  * 判题信息
  */
+@Builder
 @Data
 public class JudgeInfo implements Serializable {
 

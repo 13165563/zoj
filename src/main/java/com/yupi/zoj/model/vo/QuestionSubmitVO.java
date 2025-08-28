@@ -1,9 +1,13 @@
 package com.yupi.zoj.model.vo;
 
-import com.yupi.zoj.model.dto.questionsubmit.JudgeInfo;
+import cn.hutool.json.JSONUtil;
+import com.yupi.zoj.judge.codesandbox.model.JudgeInfo;
+import com.yupi.zoj.model.entity.QuestionSubmit;
 import com.yupi.zoj.model.enums.QuestionSubmitLanguageEnum;
 import com.yupi.zoj.model.enums.QuestionSubmitStatusEnum;
 import lombok.Data;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.BeanUtils;
 
 import java.io.Serializable;
 import java.util.Date;
@@ -28,6 +32,11 @@ public class QuestionSubmitVO implements Serializable {
      * 创建用户 id
      */
     private Long userId;
+
+    /**
+     * 代码字段（仅管理员可见）
+     */
+    private String code;
 
     /**
      * 编程语言
@@ -105,4 +114,52 @@ public class QuestionSubmitVO implements Serializable {
         }
         return "未知状态";
     }
+
+    /**
+     * 对象转封装类
+     *
+     * @param questionSubmit 题目提交实体
+     * @return 题目提交VO
+     */
+    public static QuestionSubmitVO objToVo(QuestionSubmit questionSubmit) {
+        if (questionSubmit == null) {
+            return null;
+        }
+        QuestionSubmitVO questionSubmitVO = new QuestionSubmitVO();
+        BeanUtils.copyProperties(questionSubmit, questionSubmitVO);
+
+        // 处理 judgeInfo 的 JSON 转换
+        String judgeInfoStr = questionSubmit.getJudgeInfo();
+        if (StringUtils.isNotBlank(judgeInfoStr)) {
+            questionSubmitVO.setJudgeInfo(JSONUtil.toBean(judgeInfoStr, JudgeInfo.class));
+        }
+
+        // 注意：这里不设置 code 字段，避免敏感信息泄露
+
+        return questionSubmitVO;
+    }
+
+    /**
+     * 封装类转对象
+     *
+     * @param questionSubmitVO 题目提交VO
+     * @return 题目提交实体
+     */
+    public static QuestionSubmit voToObj(QuestionSubmitVO questionSubmitVO) {
+        if (questionSubmitVO == null) {
+            return null;
+        }
+        QuestionSubmit questionSubmit = new QuestionSubmit();
+        BeanUtils.copyProperties(questionSubmitVO, questionSubmit);
+
+        // 处理 judgeInfo 的对象转 JSON
+        JudgeInfo judgeInfo = questionSubmitVO.getJudgeInfo();
+        if (judgeInfo != null) {
+            questionSubmit.setJudgeInfo(JSONUtil.toJsonStr(judgeInfo));
+        }
+
+        return questionSubmit;
+    }
+
+
 }

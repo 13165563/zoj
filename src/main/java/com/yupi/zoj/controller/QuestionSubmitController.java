@@ -61,21 +61,33 @@ public class QuestionSubmitController {
     }
 
     /**
-     * 分页获取题目提交列表（仅管理员可见部分信息）
+     * 分页获取题目提交列表（仅管理员可查看完整信息）
      *
      * @param questionSubmitQueryRequest
+     * @param request
      * @return
      */
     @PostMapping("/list/page")
-    public BaseResponse<Page<QuestionSubmit>> listQuestionSubmitByPage(@RequestBody QuestionSubmitQueryRequest questionSubmitQueryRequest) {
+    public BaseResponse<Page<QuestionSubmit>> listQuestionSubmitByPage(@RequestBody QuestionSubmitQueryRequest questionSubmitQueryRequest,
+                                                                       HttpServletRequest request) {
+        // 登录验证
+        User loginUser = userService.getLoginUser(request);
+
+        // 权限校验：仅管理员可访问
+        if (!userService.isAdmin(loginUser)) {
+            throw new BusinessException(ErrorCode.NO_AUTH_ERROR, "无权限查看所有提交记录");
+        }
+
         long current = questionSubmitQueryRequest.getCurrent();
         long size = questionSubmitQueryRequest.getPageSize();
         // 限制爬虫
         if (size > 20) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "请求数据量过大");
         }
+
         Page<QuestionSubmit> questionSubmitPage = questionSubmitService.page(new Page<>(current, size),
                 questionSubmitService.getQueryWrapper(questionSubmitQueryRequest));
+
         return ResultUtils.success(questionSubmitPage);
     }
 
@@ -95,9 +107,18 @@ public class QuestionSubmitController {
         if (size > 20) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "请求数据量过大");
         }
+
+        User loginUser = userService.getLoginUser(request);
+
+        // 如果不是管理员，则只能查看自己的提交记录
+        if (!userService.isAdmin(loginUser)) {
+            questionSubmitQueryRequest.setUserId(loginUser.getId());
+        }
+
         Page<QuestionSubmit> questionSubmitPage = questionSubmitService.page(new Page<>(current, size),
                 questionSubmitService.getQueryWrapper(questionSubmitQueryRequest));
-        User loginUser = userService.getLoginUser(request);
+
         return ResultUtils.success(questionSubmitService.getQuestionSubmitVOPage(questionSubmitPage, loginUser));
     }
+
 }
